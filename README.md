@@ -2,12 +2,12 @@
 
 ## 概述
 
-`inno_lidar_ros` 是由苏州智驰领驭开发的 ROS 驱动软件包，专门用于支持 Innolidar 激光雷达。该软件包支持 ROS1 和 ROS2，提供点云数据处理、IMU 数据解析等功能，并包含雷达驱动内核及 ROS1/ROS2 扩展功能。
+`inno_lidar_ros` 是专门用于支持 Innolidar 激光雷达的 ROS 驱动软件包。该软件包支持 ROS1 和 ROS2，提供点云数据处理、IMU 数据解析等功能，并包含雷达驱动内核及 ROS1/ROS2 扩展功能。
 
 ## 特性
 
 - 目前支持激光雷达型号： IFW192S / FW192S / FW192A 
-- 兼容 ROS1 (Noetic, Melodic, Kinetic) 和 ROS2 (Foxy, Humble)
+- 兼容 ROS1 (Noetic, Melodic, Kinetic) 和 ROS2 (Foxy, Humble, Jazzy)
 - 支持实时雷达数据和 pcap 文件回放
 - 提供点云数据发布功能
 - 支持 IMU 数据解析和发布
@@ -17,10 +17,10 @@
 ## 系统要求
 
 - Ubuntu 16.04/18.04/20.04 (ROS1)
-- Ubuntu 20.04/22.04 (ROS2)
+- Ubuntu 20.04/22.04/24.04 (ROS2)
 - ROS1: kinetic, melodic 或 noetic
-- ROS2: foxy 或 humble
-- C++14 (ROS1) / C++17 (ROS2 Humble)
+- ROS2: foxy、humble 或 jazzy
+- C++14 (ROS1) / C++17 (ROS2 Humble/Jazzy，CMake 检测 ROS_DISTRO 自动选择)
 - libpcap-dev (用于 pcap 文件回放)
 - yaml-cpp
 
@@ -37,6 +37,7 @@
 **ROS2:**
 - Ubuntu 20.04 - ROS2 foxy desktop
 - Ubuntu 22.04 - ROS2 humble desktop
+- Ubuntu 24.04 - ROS2 jazzy desktop
 
 安装方式：参考 http://wiki.ros.org
 
@@ -58,6 +59,9 @@ inno_lidar_ros 支持多种编译方式，包括原始 CMake 编译、ROS1 catki
 # 编译 ROS1 版本
 ./build_ros1.sh
 ```
+
+构建脚本会自动完成 package.xml 切换和 COMPILE_METHOD 设置，无需再手动执行方法二中的步骤。
+已在 Ubuntu 24.04 (WSL2) + ROS2 Jazzy 环境下验证：`./build_ros2.sh` 编译通过，生成 `install/inno_lidar_ros/lib/inno_lidar_ros/inno_lidar_node`。
 
 ### 方法二：手动编译（详细步骤）
 
@@ -174,8 +178,9 @@ inno_lidar_ros/
 │   ├── inno_lidar_msg/        # 自定义消息定义
 │   └── inno_lidar_ros/        # 主驱动包
 │       ├── CMakeLists.txt
-│       ├── package_ros1.xml   # ROS1 包配置
-│       ├── package_ros2.xml   # ROS2 包配置
+│       ├── package.xml        # 包配置（由构建脚本按 ROS 版本自动切换生成）
+│       ├── package_ros1.xml   # ROS1 包配置模板
+│       ├── package_ros2.xml   # ROS2 包配置模板
 │       ├── config/            # 配置文件
 │       │   ├── config.yaml    # 主配置文件
 │       │   └── ifw192s/       # 标定文件目录
@@ -186,6 +191,7 @@ inno_lidar_ros/
 │       ├── rviz/              # RViz 配置文件
 │       ├── src/               # 源代码
 │       │   ├── manager/
+│       │   ├── msg/           # 点云类型定义 (cloud_types.hpp)
 │       │   ├── source/
 │       │   └── utility/
 │       └── third_party/       # 第三方依赖
