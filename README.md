@@ -2,11 +2,11 @@
 
 ## 概述
 
-`inno_lidar_ros` 是由苏州智驰领驭开发的 ROS 驱动软件包，专门用于支持 Innolidar 激光雷达。该软件包支持 ROS1 和 ROS2，提供点云数据处理、IMU 数据解析等功能，并包含雷达驱动内核及 ROS1/ROS2 扩展功能。
+`inno_lidar_ros` 是由苏州旭创开发的 ROS 驱动软件包，专门用于支持 Innolidar 激光雷达。该软件包支持 ROS1 和 ROS2，提供点云数据处理、IMU 数据解析等功能，并包含雷达驱动内核及 ROS1/ROS2 扩展功能。
 
 ## 特性
 
-- 目前支持激光雷达型号： IFW192S / FW192S / FW192A 
+- 目前支持激光雷达型号： IFW192S/DY192
 - 兼容 ROS1 (Noetic, Melodic, Kinetic) 和 ROS2 (Foxy, Humble)
 - 支持实时雷达数据和 pcap 文件回放
 - 提供点云数据发布功能
