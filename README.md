@@ -7,24 +7,32 @@
 ## 特性
 
 - 目前支持激光雷达型号： IFW192S/DY192
-- 兼容 ROS1 (Noetic, Melodic, Kinetic) 和 ROS2 (Foxy, Humble)
+- 兼容 ROS1 (Noetic, Melodic, Kinetic) 和 ROS2 (Foxy, Humble,jazzy)
 - 支持实时雷达数据和 pcap 文件回放
 - 提供点云数据发布功能
-- 支持 IMU 数据解析和发布
+- 支持 IMU 数据解析和发布(IMU数据只有IFW192S支持)
 - 可配置点云角度范围、距离过滤等参数
 - 支持外参设置（平移和旋转）
 
 ## 系统要求
 
 - Ubuntu 16.04/18.04/20.04 (ROS1)
-- Ubuntu 20.04/22.04 (ROS2)
+- Ubuntu 20.04/22.04/24.04 (ROS2)
 - ROS1: kinetic, melodic 或 noetic
-- ROS2: foxy 或 humble
-- C++14 (ROS1) / C++17 (ROS2 Humble)
+- ROS2: foxy 或 humble 或 jazzy
+- C++14 (ROS1) / C++17 (ROS2 Humble/jazzy)
 - libpcap-dev (用于 pcap 文件回放)
 - yaml-cpp
 
 ## 依赖库安装
+### 编译环境检测
+```bash
+# 环境权限
+chmod +777 ./check_env_V1.1.sh
+# 环境检测
+./check_env_V1.1.sh
+```
+注:可以通过check_env_V1.1.sh文件，检测编译环境
 
 ### ROS 环境
 根据您的系统选择对应的 ROS 版本：
@@ -37,6 +45,7 @@
 **ROS2:**
 - Ubuntu 20.04 - ROS2 foxy desktop
 - Ubuntu 22.04 - ROS2 humble desktop
+- Ubuntu 24.04 - ROS2 jazzy desktop
 
 安装方式：参考 http://wiki.ros.org
 
@@ -54,10 +63,14 @@ inno_lidar_ros 支持多种编译方式，包括原始 CMake 编译、ROS1 catki
 ```bash
 # 编译 ROS2 版本
 ./build_ros2.sh
-
+source install/setup.bash
+ros2 launch inno_lidar_ros ros2_start.launch.py
 # 编译 ROS1 版本
 ./build_ros1.sh
+source devel/setup.bash
+roslaunch inno_lidar_ros ros1_start.launch
 ```
+注:脚本构建会自动完成 package.xml 切换与 COMPILE_METHOD 设置，使用脚本时无需重复手动步骤
 
 ### 方法二：手动编译（详细步骤）
 
