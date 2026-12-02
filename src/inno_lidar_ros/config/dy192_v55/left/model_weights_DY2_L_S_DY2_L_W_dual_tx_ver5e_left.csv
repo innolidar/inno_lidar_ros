@@ -1,8 +1,8 @@
 container_version,2
 0_version,5.5
 1_version,5.5
-global_dist_offset,0
-global_signal_gain,1
+global_dist_offset,-0.03
+global_signal_gain,12
 0,f0,650
 0,f1,978
 0,f2,600
