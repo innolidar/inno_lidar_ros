@@ -30,7 +30,7 @@ lidar:
         
     ros:
       ros_frame_id: innolidar                             #Frame id of packet message and point cloud message
-      ros_send_point_cloud_topic: /innolidar_points1       #Topic used to send point cloud through ROS
+      ros_send_point_cloud_topic: /innolidar_points       #Topic used to send point cloud through ROS
       ros_send_imu_topic: /inno_imu                       #Topic used to send point cloud through ROS
       ros_device_status_send_topic: /device_status        #Topic used to send point cloud through ROS
 
