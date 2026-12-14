@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # ==============================================================================
-#  check_env_V1.1.sh —— inno_lidar_ros 编译 / 运行环境自检脚本（V1.1）
+#  check_env_V1.2.sh —— inno_lidar_ros 编译 / 运行环境自检脚本（V1.2）
 #
 #  仓库   : https://github.com/innolidar/inno_lidar_ros
 #  系统   : Ubuntu 20.04 / 22.04 / 24.04     架构: x86_64 / aarch64
 #  板卡   : 正点原子 RK3588 8G+64G（Ubuntu 22.04 arm64）专项检查
-#  版本   : V1.1（在原 check_env.sh 基础上新增 aarch64 / RK3588 支持，原脚本保持不变）
+#  版本   : V1.2（V1.1 基础上新增 OW2 型号与型号表；check_env.sh / check_env_V1.2.sh 保持不变）
 #  分支   : ROS1 (catkin) 或 ROS2 (colcon / ament)
 #  说明   : 只做"检查"和"报告"，默认不修改系统、不改仓库；
 #           --fix 才会在用户确认后调用 apt 安装缺失的 deb 依赖。
 #
-#  用法   : bash check_env_V1.1.sh [选项]   （建议 chmod +x check_env_V1.1.sh）
-#  帮助   : bash check_env_V1.1.sh --help
+#  用法   : bash check_env_V1.2.sh [选项]   （建议 chmod +x check_env_V1.2.sh）
+#  帮助   : bash check_env_V1.2.sh --help
 #  退出码 : 0=通过(WARN 可容忍)  1=存在 FAIL  3=参数/环境无法继续  2=用法错误
 # ==============================================================================
 set -uo pipefail
@@ -26,6 +26,7 @@ ASSUME_YES=0
 STRICT=0
 QUIET=0
 SKIP_CONFIG=0             # --ignore-config：跳过 config.yaml 内容检查（供调用方/安装脚本使用）
+LIDAR_TYPE_OPT=""        # --lidar-type：按指定型号检查，覆盖 config.yaml 的 lidar_type（只读）
 NO_COLOR_FLAG=0
 JSON_OUT=""
 LOG_OUT=""
@@ -82,7 +83,7 @@ cat <<'EOF'
 inno_lidar_ros 环境自检脚本
 
 用法:
-  bash check_env_V1.1.sh [选项]
+  bash check_env_V1.2.sh [选项]
 
 选项:
   --repo PATH          仓库根目录（默认：当前目录 / 脚本所在目录中能找到 src/inno_lidar_ros 的那个）
@@ -100,17 +101,18 @@ inno_lidar_ros 环境自检脚本
   --strict            WARN 也当作失败（CI 用），退出码变为 1
   --quiet             只打印 FAIL / WARN
   --ignore-config     跳过 config.yaml 内容检查（配置由别处负责改写时用，例如一键安装脚本）
+  --lidar-type TYPE   按指定型号检查（IFW192S / DY192 / OW2），覆盖 config.yaml 里的 lidar_type
   --json PATH         把结果写成 JSON 报告
   --log PATH          同时把完整输出写入日志文件
   --no-color          关闭彩色输出（也支持 NO_COLOR=1 环境变量）
   -h, --help          显示本帮助
 
 示例:
-  bash check_env_V1.1.sh                              # 最快的一次体检
-  bash check_env_V1.1.sh --ros2                       # 按 ROS2 分支检查（22.04 Humble / arm64）
-  bash check_env_V1.1.sh --ros1 --repo ~/ws_inno_lidar # 指定仓库路径（ros1 仅 amd64）
-  bash check_env_V1.1.sh --build --json /tmp/report.json  # 深度检查并出 JSON 报告
-  bash check_env_V1.1.sh --fix                        # 打印并安装缺失依赖
+  bash check_env_V1.2.sh                              # 最快的一次体检
+  bash check_env_V1.2.sh --ros2                       # 按 ROS2 分支检查（22.04 Humble / arm64）
+  bash check_env_V1.2.sh --ros1 --repo ~/ws_inno_lidar # 指定仓库路径（ros1 仅 amd64）
+  bash check_env_V1.2.sh --build --json /tmp/report.json  # 深度检查并出 JSON 报告
+  bash check_env_V1.2.sh --fix                        # 打印并安装缺失依赖
 
 检查内容: 系统/架构 → 工具链 → ROS → libpcap/yaml-cpp → 仓库与预编译库 →
           config.yaml → （可选）真实编译 → （可选）雷达连通性
@@ -127,6 +129,7 @@ while [ $# -gt 0 ]; do
     --net)       DO_NET=1; shift ;;
     --lidar-ip)  LIDAR_IP="${2:-}"; shift; [ $# -gt 0 ] && shift ;;
     --lidar-port) LIDAR_PORT="${2:-}"; shift; [ $# -gt 0 ] && shift ;;
+    --lidar-type) LIDAR_TYPE_OPT="${2:-}"; shift; [ $# -gt 0 ] && shift ;;
     --timeout)   CHECK_TIMEOUT="${2:-2400}"; shift; [ $# -gt 0 ] && shift ;;
     --fix)       DO_FIX=1; shift ;;
     --yes)       ASSUME_YES=1; shift ;;
@@ -231,7 +234,7 @@ if ROOT="$(resolve_repo)"; then
   :
 else
   echo "错误: 未找到 inno_lidar_ros 仓库根目录（需包含 src/inno_lidar_ros 与 src/inno_lidar_msg）。" >&2
-  echo "      请用 --repo PATH 指定，例如: bash check_env_V1.1.sh --repo ~/ws_inno_lidar/src/.." >&2
+  echo "      请用 --repo PATH 指定，例如: bash check_env_V1.2.sh --repo ~/ws_inno_lidar/src/.." >&2
   exit 3
 fi
 
@@ -294,7 +297,7 @@ if [ -z "$ROS_DISTRO_EFF" ]; then
 fi
 
 # ------------------------------ 报告头 ----------------------------------------
-printf '%s\n' "inno_lidar_ros 环境自检 V1.1  ·  $(date -Iseconds 2>/dev/null || date)"
+printf '%s\n' "inno_lidar_ros 环境自检 V1.2  ·  $(date -Iseconds 2>/dev/null || date)"
 printf '%s\n' "  主机: $(hostname 2>/dev/null || echo -)   系统: ${OS_PRETTY}  内核: ${KREL}  架构: ${ARCH}"
 printf '%s\n' "  仓库: ${ROOT}"
 printf '%s\n' "  目标: ${BRANCH}  (推荐发行版: ${EXPECTED:-无官方支持})   当前 ROS_DISTRO: ${ROS_DISTRO:-未 source}"
@@ -302,7 +305,40 @@ printf '%s\n' "  目标: ${BRANCH}  (推荐发行版: ${EXPECTED:-无官方支�
 # ==============================================================================
 # 1. 系统与主机
 # ==============================================================================
+# ==============================================================================
+# 雷达型号表 —— 新增型号只改这里（一行一个型号）
+#   格式: 型号|标定目录|线数|说明|标定常规文件(逗号分隔，缺失只告警不阻断)
+#   型号字符串必须与 data_types.hpp 的 StrToLidarType() 逐字一致
+#   型号能否真正跑通还取决于预编译 libinno_driver.so 里有没有对应的 Decoder
+# ==============================================================================
+LIDAR_MODELS=(
+  "IFW192S|ifw192s|192|192 线（FW192S / FW192A 也走这个类型）|ifw192s_azimuth_192x256.csv,ifw192s_elevation_192x256.csv,model_weights_no13.csv,near_filter.csv"
+  "DY192|dy192|192|192 线双回波|ifw192s_c_256x192_fov120_azimuth_left.csv,ifw192s_c_256x192_fov120_azimuth_right.csv,ifw192s_c_256x192_fov120_elevation_left.csv,ifw192s_c_256x192_fov120_elevation_right.csv"
+  "OW2|ow2|96|OW2 96 线（仓库 2026-12-10 起的提交才支持）|azimuth.csv,elevation.csv,lidar_type.csv"
+)
+
+# colcon 版本（只读本地，绝不联网）：colcon version-check 会逐个查 PyPI，网络受限时长时间卡住
+colcon_ver() {
+  local v=""
+  if have python3; then
+    v="$(timeout 5 python3 -c 'import colcon_core;print(colcon_core.__version__)' 2>/dev/null | head -n 1)"
+  fi
+  if [ -z "$v" ] && have dpkg-query; then
+    v="$(timeout 5 dpkg-query -W -f='${Version}' python3-colcon-common-extensions 2>/dev/null)"
+    [ -n "$v" ] && v="dpkg ${v}"
+  fi
+  if [ -n "$v" ]; then printf 'colcon %s（本地版本，未联网检查更新）' "$v"; else printf 'colcon 已安装（未能读取版本号）'; fi
+}
+
+model_row()   { local t="$1" r; for r in "${LIDAR_MODELS[@]}"; do [ "${r%%|*}" = "$t" ] && { printf '%s' "$r"; return 0; }; done; return 1; }
+model_field() { local row; row="$(model_row "$1")" || return 1; printf '%s' "$row" | awk -F'|' -v n="$2" '{print $n}'; }
+model_names() { local r out=""; for r in "${LIDAR_MODELS[@]}"; do out="$out ${r%%|*}"; done; printf '%s' "${out# }"; }
+
 section "1. 系统与主机"
+
+if [ "$(id -u 2>/dev/null || echo 1)" = "0" ]; then
+  record WARN 系统 "正以 root / sudo 运行" "本脚本不需要 root，会把 HOME/PATH 换成 root 的，容易看不到你的 ROS 与 colcon；请用普通用户重跑（--fix 需要提权时脚本内部自己 sudo）"
+fi
 
 case "$OS_VER" in
   20.04|22.04|24.04)
@@ -571,7 +607,7 @@ if [ "$BRANCH" = "ros1" ]; then
   fi
 else
   if have colcon || [ -x "${HOME}/.local/bin/colcon" ]; then
-    record PASS ROS "colcon 可用" "$(colcon version-check >/dev/null 2>&1 && echo 'colcon 已安装')"
+    record PASS ROS "colcon 可用" "$(colcon_ver)"
   else
     record FAIL ROS "colcon 不可用" "ROS2 分支用 colcon build（python3-colcon-common-extensions）"
     need_pkg python3-colcon-common-extensions "提供 colcon 命令"
@@ -765,7 +801,7 @@ if [ "$ARCH" = "aarch64" ]; then
   esac
 
   if [ -f "$SO_DRIVER" ]; then
-    SO_GLIBC="$( (strings -a "$SO_DRIVER" 2>/dev/null || true) | grep -o 'GLIBC_2\.[0-9]\+' | sort -uV | tail -n 1 | sed 's/GLIBC_//')"
+    SO_GLIBC="$( (LC_ALL=C grep -a -o 'GLIBC_2\.[0-9]\+' "$SO_DRIVER" 2>/dev/null || true) | sort -uV | tail -n 1 | sed 's/GLIBC_//')"
     if [ -n "${SO_GLIBC:-}" ]; then
       case "${GLIBC_V:-}" in
         2.*)
@@ -777,7 +813,7 @@ if [ "$ARCH" = "aarch64" ]; then
         *) record SKIP 仓库 "glibc 版本未知，跳过比较" "预编译库需要 GLIBC_${SO_GLIBC}" ;;
       esac
     else
-      record SKIP 仓库 "读不到预编译库的 glibc 版本" "strings 不可用，或库内没有 GLIBC 符号版本"
+      record SKIP 仓库 "读不到预编译库的 glibc 版本" "库内没有 GLIBC 符号版本字符串"
     fi
   fi
 fi
@@ -861,23 +897,87 @@ if [ -f "$CFG" ]; then
   IP_CFG="$(cfg_get check_lidar_ip "$CFG")"
   PORT_CFG="$(cfg_get cloud_port "$CFG")"
 
-  record INFO 配置 "lidar_type" "${LIDAR_TYPE:-未配置}"
-  case "${LIDAR_TYPE:-}" in
-    DY192|dy192)
-      [ -d "$ROOT/src/inno_lidar_ros/config/dy192" ] \
-        && record PASS 配置 "DY192 标定文件目录存在" "config/dy192/" \
-        || record FAIL 配置 "缺少 DY192 标定目录" "config/dy192/ 不存在" ;;
-    IFW192S|ifw192s)
-      [ -d "$ROOT/src/inno_lidar_ros/config/ifw192s" ] \
-        && record PASS 配置 "IFW192S 标定文件目录存在" "config/ifw192s/" \
-        || record FAIL 配置 "缺少 IFW192S 标定目录" "config/ifw192s/ 不存在" ;;
-    FW192S|FW192A|fw192s|fw192a|FW192SB)
-      record FAIL 配置 "lidar_type=${LIDAR_TYPE} 会被驱动拒绝" \
-        "StrToLidarType 只认 IFW192S / DY192，该值启动即 exit(-1)，请改成 IFW192S" ;;
-    "") record FAIL 配置 "lidar_type 未配置" "yamlReadAbort 会直接 exit(-1)" ;;
-    *)  record FAIL 配置 "lidar_type=${LIDAR_TYPE} 会被驱动拒绝" \
-        "StrToLidarType 只认 IFW192S / DY192，其它值启动即 exit(-1)" ;;
+  if [ -n "$LIDAR_TYPE_OPT" ]; then
+    LIDAR_TYPE="$(printf '%s' "$LIDAR_TYPE_OPT" | tr '[:lower:]' '[:upper:]')"
+    record INFO 配置 "lidar_type" "${LIDAR_TYPE}（--lidar-type 覆盖 config.yaml）"
+  else
+    record INFO 配置 "lidar_type" "${LIDAR_TYPE:-未配置}"
+  fi
+
+  # 型号 → 标定目录 / 线数 / 常规文件，统一查 LIDAR_MODELS 表
+  TYPE_U="$(printf '%s' "${LIDAR_TYPE:-}" | tr '[:lower:]' '[:upper:]')"
+  case "$TYPE_U" in
+    FW192S|FW192A|FW192SB)
+      record WARN 配置 "lidar_type=${TYPE_U} 不是驱动接受的字符串" \
+        "StrToLidarType 只认 $(model_names)；该值启动即 exit(-1)，应改成 IFW192S（沿用 ifw192s 标定）"
+      TYPE_U="IFW192S" ;;
   esac
+
+  if [ -z "${TYPE_U:-}" ]; then
+    record FAIL 配置 "lidar_type 未配置" "yamlReadAbort 会直接 exit(-1)"
+  elif MROW="$(model_row "$TYPE_U")"; then
+    MDIR="$(model_field "$TYPE_U" 2)"
+    MLASER="$(model_field "$TYPE_U" 3)"
+    MREQ="$(model_field "$TYPE_U" 5)"
+    record PASS 配置 "型号 ${TYPE_U} 在支持列表内" "$(model_field "$TYPE_U" 4)；线数 ${MLASER}"
+
+    # (1) 源码层：data_types.hpp 的 StrToLidarType 认不认这个字符串
+    DTH="$ROOT/src/inno_lidar_ros/third_party/inno_driver/inno_driver/msg/data_types.hpp"
+    if [ -f "$DTH" ]; then
+      if grep -qE "type == \"${TYPE_U}\"" "$DTH" 2>/dev/null; then
+        record PASS 配置 "源码 StrToLidarType 支持 ${TYPE_U}" "data_types.hpp 有对应分支"
+      else
+        record FAIL 配置 "源码不认识型号 ${TYPE_U}" \
+          "data_types.hpp 的 StrToLidarType 没有该分支，节点启动时会打印 Wrong lidar type 后 exit(-1)；请更新仓库到含该型号的提交"
+      fi
+    else
+      record SKIP 配置 "找不到 data_types.hpp" "third_party/inno_driver 可能不完整"
+    fi
+
+    # (2) 二进制层：预编译 .so 里有没有该型号的 Decoder
+    #     两个坑，都会误报"不含"：
+    #     a) `strings ... | grep -q` + set -o pipefail：grep 命中即退出 → strings 收 SIGPIPE(141)
+    #        → 整条管道判失败。库明明有该型号也报不含。
+    #     b) 不同 binutils 的 strings 对 .so 可见字符的判定不一致，某些版本对该库输出为空。
+    #     所以：直接在二进制里搜字节，用 grep -o 输出所有命中行，wc 读完输入（不会 SIGPIPE）。
+    SOF="${LIBDIR:-$ROOT/src/inno_lidar_ros/third_party/inno_driver/lib/${ARCH}}/libinno_driver.so"
+    if [ ! -f "$SOF" ]; then
+      record SKIP 配置 "预编译库不存在，跳过型号支持检查" "$SOF"
+    else
+      SO_HITS="$(LC_ALL=C grep -a -o -- "$TYPE_U" "$SOF" 2>/dev/null | wc -l | tr -d ' ')"
+      case "${SO_HITS:-}" in ''|*[!0-9]*) SO_HITS=0 ;; esac
+      if [ "$SO_HITS" -gt 0 ]; then
+        record PASS 配置 "预编译库含型号 ${TYPE_U}" "$(basename "$SOF") 内命中 ${SO_HITS} 处 ${TYPE_U} 符号（如 Decoder${TYPE_U}<...>）"
+      else
+        record FAIL 配置 "预编译库不含型号 ${TYPE_U}" \
+          "$(basename "$SOF") 里搜不到 ${TYPE_U}：这是旧库（OW2 需要 2026-12-10 之后的提交），必须 git pull 取新 .so 再编译，否则点云解析不出来"
+      fi
+    fi
+
+    # (3) 标定目录与文件
+    CALDIR="$ROOT/src/inno_lidar_ros/config/${MDIR}"
+    if [ -d "$CALDIR" ]; then
+      CSVN="$(find "$CALDIR" -maxdepth 1 -type f -name '*.csv' 2>/dev/null | wc -l | tr -d ' ')"
+      if [ "${CSVN:-0}" -gt 0 ]; then
+        record PASS 配置 "${TYPE_U} 标定目录存在" "config/${MDIR}/（${CSVN} 个 csv）"
+      else
+        record FAIL 配置 "${TYPE_U} 标定目录里没有 csv" "config/${MDIR}/ 是空目录，驱动遍历后同样会崩"
+      fi
+      MISSREQ=""
+      for f in $(printf '%s' "${MREQ:-}" | tr ',' ' '); do
+        [ -f "$CALDIR/$f" ] || MISSREQ="${MISSREQ}${f} "
+      done
+      if [ -n "${MISSREQ:-}" ]; then
+        record WARN 配置 "${TYPE_U} 标定目录缺常规文件" "${MISSREQ}（可能只是版本差异；若点云角度异常请核对标定）"
+      elif [ -n "${MREQ:-}" ]; then
+        record PASS 配置 "${TYPE_U} 标定文件齐全" "${MREQ}"
+      fi
+    else
+      record FAIL 配置 "缺少 ${TYPE_U} 标定目录" "config/${MDIR}/ 不存在（仓库不完整，或该型号尚未随仓库发布）"
+    fi
+  else
+    record FAIL 配置 "lidar_type=${LIDAR_TYPE} 不在支持列表" "支持: $(model_names)；其它值启动即 exit(-1)"
+  fi
 
   case "${MSG_SRC:-}" in
     0) record FAIL 配置 "msg_source=0 不被驱动支持" \
